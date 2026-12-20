@@ -154,7 +154,7 @@ WSL2는 리눅스 커널 VM이므로 이 환경을 그대로 사용할 수 있�
 다른 PC에서 이어서 공부하려면:
 ```bash
 # 1. 이 환경 설정 저장소 클론
-git clone git@github.com:<owner>/<repo>.git embedded_study
+git clone git@github.com:kimthon/embeded_study.git embedded_study
 cd embedded_study
 
 # 2. 제외된 소스/과제 저장소 준비

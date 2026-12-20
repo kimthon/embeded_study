@@ -1,0 +1,11 @@
+buildroot/
+yocto/
+poky/
+downloads/
+sstate-cache/
+build/
+output/
+.git/
+*.img
+*.wic
+*.qcow2

@@ -1,0 +1,6 @@
+# Included automatically by enter.sh when a local Docker socket is available.
+# Used by `docker` CLI and GitHub Actions `container:` jobs in the builder.
+services:
+  builder:
+    volumes:
+      - ${DOCKER_SOCK_PATH:-/var/run/docker.sock}:/var/run/docker.sock

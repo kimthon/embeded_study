@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ./enter.sh [--rebuild] [--] [command ...]
+
+  (no command)       Enter the container's zsh shell
+  --rebuild          Rebuild the image and recreate the container first
+  -- <command...>    Run a command inside the container and exit
+                     (also works without "--", e.g. ./enter.sh make -j4)
+
+Examples:
+  ./enter.sh
+  ./enter.sh --rebuild
+  ./enter.sh -- git -C aeld-assignment-1 status
+  ./enter.sh -- make -C buildroot O=../br-output -j"$(nproc)"
+EOF
+}
+
+if ! command -v docker >/dev/null 2>&1; then
+    echo "[!] docker 명령을 찾을 수 없습니다. 호스트 PC(또는 WSL2 배포판)에 Docker를 설치해주세요." >&2
+    exit 1
+fi
+
+REBUILD=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --rebuild) REBUILD=1; shift ;;
+        --) shift; break ;;
+        -h|--help) usage; exit 0 ;;
+        *) break ;;
+    esac
+done
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+IMAGE="linux-builder:ubuntu24.04"
+
+# Mirror the current host user UID/GID and device/socket GIDs
+HOST_USER=$(id -un)
+HOST_UID=$(id -u)
+HOST_GID=$(id -g)
+
+if [ -c /dev/kvm ]; then
+    HOST_KVM_GID=$(stat -Lc '%g' /dev/kvm 2>/dev/null || true)
+fi
+if [ -z "${HOST_KVM_GID:-}" ]; then
+    HOST_KVM_GID=$(getent group kvm 2>/dev/null | cut -d: -f3 || true)
+fi
+HOST_KVM_GID="${HOST_KVM_GID:-992}"
+
+# Docker socket (DOCKER_HOST=unix://... is respected; Docker Desktop/WSL2 uses /var/run/docker.sock)
+DOCKER_SOCK_PATH="/var/run/docker.sock"
+if [ -n "${DOCKER_HOST:-}" ]; then
+    case "$DOCKER_HOST" in
+        unix://*) DOCKER_SOCK_PATH="${DOCKER_HOST#unix://}" ;;
+    esac
+fi
+if [ -S "$DOCKER_SOCK_PATH" ]; then
+    HOST_DOCKER_GID=$(stat -Lc '%g' "$DOCKER_SOCK_PATH" 2>/dev/null || true)
+fi
+if [ -z "${HOST_DOCKER_GID:-}" ]; then
+    HOST_DOCKER_GID=$(getent group docker 2>/dev/null | cut -d: -f3 || true)
+fi
+HOST_DOCKER_GID="${HOST_DOCKER_GID:-961}"
+
+# Include optional compose fragments only for features available on this host.
+# This keeps the same setup working on Linux and WSL2 (where /dev/kvm may be absent).
+COMPOSE_FILES="docker-compose.yml"
+if [ -c /dev/kvm ]; then
+    COMPOSE_FILES="${COMPOSE_FILES}:docker-compose.kvm.yml"
+else
+    echo "[i] /dev/kvm 없음: KVM 없이 시작합니다 (WSL2 등, QEMU는 TCG 에뮬레이션 사용)."
+fi
+if [ -S "$DOCKER_SOCK_PATH" ]; then
+    COMPOSE_FILES="${COMPOSE_FILES}:docker-compose.docker-sock.yml"
+else
+    echo "[!] Docker 소켓(${DOCKER_SOCK_PATH}) 없음: 컨테이너 내부 docker CLI와 Actions runner의 container job은 사용할 수 없습니다." >&2
+fi
+export COMPOSE_FILE="$COMPOSE_FILES"
+
+# Host path shared with the container at the same absolute path for Actions runner jobs
+mkdir -p "${HOME}/.gh-runner-work"
+
+cat > .env <<EOF
+USER_NAME=${HOST_USER}
+USER_UID=${HOST_UID}
+USER_GID=${HOST_GID}
+KVM_GID=${HOST_KVM_GID}
+DOCKER_GID=${HOST_DOCKER_GID}
+DOCKER_SOCK_PATH=${DOCKER_SOCK_PATH}
+COMPOSE_FILE=${COMPOSE_FILES}
+EOF
+
+if [ "$REBUILD" = "1" ] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    echo "[*] Building Docker image (${IMAGE})..."
+    docker compose build
+fi
+
+# Recreate when rebuilding, or when the running container uses an older image
+RECREATE=0
+if [ "$REBUILD" = "1" ]; then
+    RECREATE=1
+elif docker container inspect linux-builder >/dev/null 2>&1; then
+    CURRENT_IMAGE=$(docker inspect -f '{{.Config.Image}}' linux-builder)
+    CURRENT_IMAGE_ID=$(docker inspect -f '{{.Image}}' linux-builder)
+    TARGET_IMAGE_ID=$(docker image inspect -f '{{.Id}}' "$IMAGE")
+    if [ "$CURRENT_IMAGE" != "$IMAGE" ] || [ "$CURRENT_IMAGE_ID" != "$TARGET_IMAGE_ID" ]; then
+        RECREATE=1
+    fi
+fi
+
+if [ "$RECREATE" = "1" ]; then
+    echo "[*] Recreating container with ${IMAGE}..."
+    docker compose down
+fi
+
+echo "[*] Starting container..."
+# docker compose up recreates the container automatically when config changes
+docker compose up -d
+
+if [ "$#" -gt 0 ]; then
+    echo "[*] Running in linux-builder: $*"
+    if [ -t 0 ] && [ -t 1 ]; then
+        exec docker compose exec builder "$@"
+    else
+        exec docker compose exec -T builder "$@"
+    fi
+fi
+
+echo "[*] Entering linux-builder container..."
+exec docker compose exec builder zsh

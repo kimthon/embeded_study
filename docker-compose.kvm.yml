@@ -1,0 +1,6 @@
+# Included automatically by enter.sh when the host exposes /dev/kvm
+# (Linux hosts; skipped on WSL2 and other environments without KVM).
+services:
+  builder:
+    devices:
+      - /dev/kvm:/dev/kvm

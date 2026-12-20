@@ -1,0 +1,59 @@
+services:
+  builder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        USER_NAME: ${USER_NAME:-builder}
+        USER_UID: ${USER_UID:-1000}
+        USER_GID: ${USER_GID:-984}
+        RUNNER_VERSION: ${RUNNER_VERSION:-2.339.1}
+    image: linux-builder:ubuntu24.04
+    container_name: linux-builder
+    hostname: linux-builder
+    stdin_open: true
+    tty: true
+    # Optional host features (KVM, Docker socket) are added by enter.sh via
+    # COMPOSE_FILE only when available, so this works on WSL2 as well.
+    group_add:
+      - "${KVM_GID:-992}"
+      - "${DOCKER_GID:-961}"
+    environment:
+      - TERM=${TERM:-xterm-256color}
+      - EDITOR=nvim
+      - VISUAL=nvim
+      - LANG=ko_KR.UTF-8
+      - LC_COLLATE=C
+      - COLORTERM=${COLORTERM:-truecolor}
+      # Use GitHub over SSH with the mounted host SSH key
+      - GIT_CONFIG_COUNT=1
+      - "GIT_CONFIG_KEY_0=url.git@github.com:.insteadOf"
+      - "GIT_CONFIG_VALUE_0=https://github.com/"
+    volumes:
+      - .:/home/${USER_NAME:-builder}/workspace
+      - ccache-data:/home/${USER_NAME:-builder}/.ccache
+      # Persistent shell history, Neovim state/undo/plugins, caches, gh auth
+      - local-data:/home/${USER_NAME:-builder}/.local
+      - xdg-cache:/home/${USER_NAME:-builder}/.cache
+      - gh-config:/home/${USER_NAME:-builder}/.config/gh
+      # Persistent GitHub Actions runner registration/binaries
+      - runner-data:/opt/actions-runner
+      # Same absolute path on host and container so job containers can bind-mount the workspace
+      - ${HOME}/.gh-runner-work:${HOME}/.gh-runner-work
+      # Host Docker daemon for runner jobs is mounted via docker-compose.docker-sock.yml
+      # (included automatically by enter.sh when the socket exists).
+      # Host SSH key (GitHub) and Git identity (read-only)
+      - ${HOME}/.ssh:/home/${USER_NAME:-builder}/.ssh:ro
+      - ${HOME}/.gitconfig:/home/${USER_NAME:-builder}/.gitconfig:ro
+      # Share host Neovim / Starship settings (optional):
+      # - ~/.config/nvim:/home/${USER_NAME:-builder}/.config/nvim
+      # - ~/.config/starship.toml:/home/${USER_NAME:-builder}/.config/starship.toml:ro
+    working_dir: /home/${USER_NAME:-builder}/workspace
+    command: ["/bin/zsh"]
+
+volumes:
+  ccache-data:
+  local-data:
+  xdg-cache:
+  gh-config:
+  runner-data:

@@ -23,6 +23,12 @@ if ! command -v docker >/dev/null 2>&1; then
     exit 1
 fi
 
+if ! docker compose version >/dev/null 2>&1; then
+    echo "[!] 'docker compose' 플러그인을 찾을 수 없습니다. Docker Compose를 설치해주세요." >&2
+    echo "    Arch: sudo pacman -S docker-compose / Ubuntu: sudo apt install docker-compose-plugin" >&2
+    exit 1
+fi
+
 REBUILD=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -83,6 +89,9 @@ export COMPOSE_FILE="$COMPOSE_FILES"
 
 # Host path shared with the container at the same absolute path for Actions runner jobs
 mkdir -p "${HOME}/.gh-runner-work"
+# The container bind-mounts ~/.gitconfig as a file; if it is missing Docker would
+# create a root-owned directory there instead, so make sure an empty file exists.
+[ -e "${HOME}/.gitconfig" ] || touch "${HOME}/.gitconfig"
 
 cat > .env <<EOF
 USER_NAME=${HOST_USER}
@@ -94,7 +103,20 @@ DOCKER_SOCK_PATH=${DOCKER_SOCK_PATH}
 COMPOSE_FILE=${COMPOSE_FILES}
 EOF
 
+NEED_BUILD=0
 if [ "$REBUILD" = "1" ] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    NEED_BUILD=1
+else
+    # An image built outside enter.sh (e.g. plain `docker build`) uses the default
+    # builder user; rebuild so the image matches the host user/home paths.
+    IMAGE_USER=$(docker image inspect -f '{{.Config.User}}' "$IMAGE" 2>/dev/null || true)
+    if [ "$IMAGE_USER" != "$HOST_USER" ]; then
+        echo "[!] 이미지 사용자(${IMAGE_USER:-root})가 호스트 사용자(${HOST_USER})와 달라 이미지를 다시 빌드합니다..."
+        NEED_BUILD=1
+    fi
+fi
+
+if [ "$NEED_BUILD" = "1" ]; then
     echo "[*] Building Docker image (${IMAGE})..."
     docker compose build
 fi

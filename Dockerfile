@@ -96,6 +96,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     qemu-system-x86 \
     qemu-user-static \
     qemu-utils \
+    # System logging (syslog(3) / logger inside the container, no systemd)
+    procps \
+    rsyslog \
     # Developer utilities matching the host PC
     ccache \
     fd-find \
@@ -180,6 +183,13 @@ COPY zshrc /etc/skel/.zshrc
 COPY nvim/init.lua /etc/skel/.config/nvim/init.lua
 COPY tmux.conf /etc/skel/.tmux.conf
 
+# Containers cannot read /proc/kmsg; disable imklog to avoid startup warnings.
+RUN sed -i '/imklog/d' /etc/rsyslog.conf
+
+# Start rsyslogd (local /dev/log socket) before handing off to the command.
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh
+
 # Create non-root user matching host user name / UID / GID
 RUN if id -u ubuntu >/dev/null 2>&1 \
        && { [ "$(id -u ubuntu)" = "${USER_UID}" ] || [ "${USER_NAME}" = "ubuntu" ]; }; then \
@@ -192,7 +202,7 @@ RUN if id -u ubuntu >/dev/null 2>&1 \
         groupadd -g "${USER_GID}" "${USER_NAME}"; \
     fi \
  && GROUP_NAME=$(getent group "${USER_GID}" | cut -d: -f1) \
- && useradd -m -s /bin/zsh -u "${USER_UID}" -g "${GROUP_NAME}" -G sudo "${USER_NAME}" \
+ && useradd -m -s /bin/zsh -u "${USER_UID}" -g "${GROUP_NAME}" -G sudo,adm "${USER_NAME}" \
  && echo "${USER_NAME} ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/10-${USER_NAME}" \
  && chmod 440 "/etc/sudoers.d/10-${USER_NAME}" \
  && mkdir -p "/home/${USER_NAME}/workspace" "/home/${USER_NAME}/.ccache" \
@@ -203,4 +213,5 @@ RUN if id -u ubuntu >/dev/null 2>&1 \
 USER ${USER_NAME}
 WORKDIR /home/${USER_NAME}/workspace
 
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["/bin/zsh"]

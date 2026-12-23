@@ -13,7 +13,7 @@ Usage: ./enter.sh [--rebuild] [--] [command ...]
 Examples:
   ./enter.sh
   ./enter.sh --rebuild
-  ./enter.sh -- git -C aeld-assignment-1 status
+  ./enter.sh -- git -C aeld-assignment status
   ./enter.sh -- make -C buildroot O=../br-output -j"$(nproc)"
 EOF
 }

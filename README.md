@@ -8,7 +8,7 @@ Yocto가 공식 검증하는 **Ubuntu 24.04 LTS** 기반의 Buildroot / Yocto �
 - **로케일/시간대**: `en_US.UTF-8`, `ko_KR.UTF-8` 생성, `LANG=ko_KR.UTF-8`, `LC_COLLATE=C`, `Asia/Seoul`
 - **Yocto / Buildroot 필수 패키지**: `build-essential`, `cmake`, `gcc`, `g++`, `make`, `git`, `gawk`, `chrpath`, `diffstat`, `texinfo`, `cpio`, `socat`, `rpcsvc-proto`, `ruby`, `hostname`, `zstd`, `lz4`, `bc`, `bison`, `flex`, `gperf`, `libncurses-dev`, `libssl-dev`, `python3`(+`git`, `jinja2`, `pexpect`, `subunit`, `pip`) 등
 - **이미지 생성/가상화**: `qemu-system-x86`, `qemu-system-arm`, `qemu-system-misc`, `qemu-user-static`, `qemu-utils`, `dosfstools`, `e2fsprogs`, `mtools`, `parted`, `gdisk`, `squashfs-tools` (호스트에 `/dev/kvm`이 있으면 자동 패스스루, 없으면 TCG 에뮬레이션으로 동작)
-- **에디터 & 유틸리티**: `zsh` + `oh-my-zsh`, 최신 `nvim`, `tmux`, `starship`, `zoxide`, `fzf`, `fd`, `ripgrep`, `ccache`, `gdb`, `strace`, `ctags`, `jq`, `tree-sitter`, `repo`, `openssh-client`, `gh`(GitHub CLI), `docker` CLI + compose/buildx, GitHub Actions self-hosted runner(`/opt/actions-runner`) 등
+- **에디터 & 유틸리티**: `zsh` + `oh-my-zsh`, 최신 `nvim`, `tmux`, `starship`, `zoxide`, `fzf`, `fd`, `ripgrep`, `ccache`, `gdb`, `strace`, `ctags`, `jq`, `tree-sitter`, `repo`, `openssh-client`, `gh`(GitHub CLI), `docker` CLI + compose/buildx, GitHub Actions self-hosted runner(`/opt/actions-runner`), `rsyslog`(컨테이너 내부 `/dev/log` 제공) 등
 - **사용자 계정**: 호스트와 동일한 사용자 이름 / UID / GID 로 생성되며 `sudo`(NOPASSWD) 사용 가능
 - **GitHub 연동**: 호스트의 `~/.ssh`(비밀키, read-only)와 `~/.gitconfig`를 컨테이너에 마운트하고, `https://github.com/` URL을 자동으로 SSH(`git@github.com:`)로 연결합니다.
 - **상태 영속화**: zsh 히스토리, Neovim shada/undo/플러그인, `~/.cache`, `gh` 인증 정보를 named volume에 보존해 컨테이너를 재생성해도 유지됩니다.
@@ -106,6 +106,19 @@ bitbake core-image-minimal
 - **영속 볼륨**: `local-data`(`~/.local`), `xdg-cache`(`~/.cache`), `gh-config`(`~/.config/gh`), `runner-data`(`/opt/actions-runner`), `ccache-data`(`~/.ccache`)
 - **참고**: 호스트에서 tmux를 사용 중이라면 호스트 `~/.tmux.conf`에도 `set -g set-clipboard on`을 추가해야 OSC 52가 호스트 터미널까지 전달됩니다.
 
+### 8-1. 컨테이너 내부 syslog (rsyslog)
+컨테이너에는 systemd/journald가 없으므로 `docker-entrypoint.sh`가 시작 시 `rsyslogd`를 실행해 `/dev/log` 소켓을 만듭니다. 따라서 컨테이너 안에서 실행한 프로그램의 `syslog()` 호출이나 `logger` 명령이 그대로 기록됩니다.
+
+```bash
+# 컨테이너 내부에서 확인
+logger -t myapp "hello syslog"
+tail -n 5 /var/log/syslog
+```
+
+- 로그 파일: `/var/log/syslog` (기본 `/etc/rsyslog.d/50-default.conf` 규칙에 따라 `auth.log`, `kern.log` 등에도 기록). 컨테이너 사용자는 `adm` 그룹에 속해 별도 sudo 없이 읽을 수 있습니다.
+- `Dockerfile`/설정을 변경했거나 기존 컨테이너에 rsyslog가 없다면 `./enter.sh --rebuild`로 재생성하세요.
+- `/var/log`는 컨테이너 레이어에 저장되므로 컨테이너를 삭제하면 로그도 사라집니다.
+
 ### 9. GitHub Actions self-hosted runner
 컨테이너에 `actions/runner` v2.339.1이 `/opt/actions-runner`에 설치되어 있고, 호스트 Docker 소켓(`/var/run/docker.sock`)이 감지되면 자동으로 마운트되어 `container:` 기반 워크플로우도 실행할 수 있습니다.
 - 호스트 Docker 소켓 접근을 위해 `enter.sh`가 소켓 소유 그룹 GID(없으면 `docker` 그룹)를 `.env`에 자동 반영합니다.
@@ -148,8 +161,8 @@ WSL2는 리눅스 커널 VM이므로 이 환경을 그대로 사용할 수 있�
 ### 11. Git 저장소 및 다른 환경에서 이어하기
 이 디렉터리는 Docker/에디터 설정, 스크립트, 문서가 Git으로 관리됩니다. 용량이 크거나 별도 저장소로 관리되는 항목은 `.gitignore`로 제외되어 있습니다.
 
-- **추적 대상**: `Dockerfile`, `docker-compose*.yml`, `enter.sh`, `README.md`, `nvim/`, `tmux.conf`, `zshrc`, `.gitignore`, `.dockerignore`, `.gitmodules`
-- **서브모듈**: `aeld-assignment-1/`(과제 저장소), `gnu-toolchains-for-arm/`(Arm GNU Toolchain 문서 저장소)
+- **추적 대상**: `Dockerfile`, `docker-entrypoint.sh`, `docker-compose*.yml`, `enter.sh`, `README.md`, `nvim/`, `tmux.conf`, `zshrc`, `.gitignore`, `.dockerignore`, `.gitmodules`
+- **서브모듈**: `aeld-assignment/`(과제 저장소), `gnu-toolchains-for-arm/`(Arm GNU Toolchain 문서 저장소)
 - **제외 대상**: `.env`(호스트별 자동 생성), `actions-runner/`(러너 자격 증명 포함), `buildroot/`, `yocto/`, 빌드 출력/이미지/로그
 
 다른 PC에서 이어서 공부하려면:

@@ -63,10 +63,10 @@ if [ -d "$ARM_TOOLCHAIN_DIR" ]; then
         ARM_TOOLCHAIN_PATH="${ARM_TOOLCHAIN_PATH}:/home/${HOST_USER}/workspace/${rel_bin}"
     done < <(find "$ARM_TOOLCHAIN_DIR" -maxdepth 2 -type d -name bin 2>/dev/null \
         | while IFS= read -r d; do
-            compgen -G "${d}/arm-*-gcc" >/dev/null 2>&1 && printf '%s\n' "$d"
+            { compgen -G "${d}/arm-*-gcc" >/dev/null 2>&1 || compgen -G "${d}/aarch64-*-gcc" >/dev/null 2>&1; } && printf '%s\n' "$d"
         done | sort)
     if [ -z "$ARM_TOOLCHAIN_PATH" ]; then
-        echo "[!] ${ARM_TOOLCHAIN_DIR} 에서 arm-*-gcc 실행 파일을 찾지 못했습니다. 툴체인 바이너리 압축을 풀어주세요." >&2
+        echo "[!] ${ARM_TOOLCHAIN_DIR} 에서 arm-*-gcc 또는 aarch64-*-gcc 실행 파일을 찾지 못했습니다. 툴체인 바이너리 압축을 풀어주세요." >&2
     fi
 fi
 

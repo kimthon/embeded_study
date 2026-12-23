@@ -49,6 +49,26 @@ HOST_USER=$(id -un)
 HOST_UID=$(id -u)
 HOST_GID=$(id -g)
 
+# Expose an Arm GNU toolchain placed inside the workspace (mounted at
+# /home/${HOST_USER}/workspace) by appending its bin directories to PATH.
+# Supports both <root>/bin and extracted archives such as
+# <root>/arm-gnu-toolchain-*/bin.
+ARM_TOOLCHAIN_DIR="${SCRIPT_DIR}/gnu-toolchains-for-arm"
+ARM_TOOLCHAIN_PATH=""
+if [ -d "$ARM_TOOLCHAIN_DIR" ]; then
+    while IFS= read -r bin_dir; do
+        [ -n "$bin_dir" ] || continue
+        rel_bin="${bin_dir#"$SCRIPT_DIR"/}"
+        ARM_TOOLCHAIN_PATH="${ARM_TOOLCHAIN_PATH}:/home/${HOST_USER}/workspace/${rel_bin}"
+    done < <(find "$ARM_TOOLCHAIN_DIR" -maxdepth 2 -type d -name bin 2>/dev/null \
+        | while IFS= read -r d; do
+            compgen -G "${d}/arm-*-gcc" >/dev/null 2>&1 && printf '%s\n' "$d"
+        done | sort)
+    if [ -z "$ARM_TOOLCHAIN_PATH" ]; then
+        echo "[!] ${ARM_TOOLCHAIN_DIR} 에서 arm-*-gcc 실행 파일을 찾지 못했습니다. 툴체인 바이너리 압축을 풀어주세요." >&2
+    fi
+fi
+
 if [ -c /dev/kvm ]; then
     HOST_KVM_GID=$(stat -Lc '%g' /dev/kvm 2>/dev/null || true)
 fi
@@ -101,6 +121,7 @@ KVM_GID=${HOST_KVM_GID}
 DOCKER_GID=${HOST_DOCKER_GID}
 DOCKER_SOCK_PATH=${DOCKER_SOCK_PATH}
 COMPOSE_FILE=${COMPOSE_FILES}
+ARM_TOOLCHAIN_PATH=${ARM_TOOLCHAIN_PATH}
 EOF
 
 NEED_BUILD=0

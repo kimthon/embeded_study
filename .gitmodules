@@ -1,0 +1,6 @@
+[submodule "gnu-toolchains-for-arm"]
+	path = gnu-toolchains-for-arm
+	url = https://gitlab.arm.com/tooling/gnu-toolchains-for-arm.git
+[submodule "aeld-assignment-1"]
+	path = aeld-assignment-1
+	url = https://github.com/kimthon/aeld-assignment-1.git

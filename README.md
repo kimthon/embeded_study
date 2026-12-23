@@ -148,8 +148,9 @@ WSL2는 리눅스 커널 VM이므로 이 환경을 그대로 사용할 수 있�
 ### 11. Git 저장소 및 다른 환경에서 이어하기
 이 디렉터리는 Docker/에디터 설정, 스크립트, 문서가 Git으로 관리됩니다. 용량이 크거나 별도 저장소로 관리되는 항목은 `.gitignore`로 제외되어 있습니다.
 
-- **추적 대상**: `Dockerfile`, `docker-compose*.yml`, `enter.sh`, `README.md`, `nvim/`, `tmux.conf`, `zshrc`, `.gitignore`, `.dockerignore`
-- **제외 대상**: `.env`(호스트별 자동 생성), `actions-runner/`(러너 자격 증명 포함), `aeld-assignment-1/`(자체 Git 저장소), `buildroot/`, `yocto/`, 빌드 출력/이미지/로그
+- **추적 대상**: `Dockerfile`, `docker-compose*.yml`, `enter.sh`, `README.md`, `nvim/`, `tmux.conf`, `zshrc`, `.gitignore`, `.dockerignore`, `.gitmodules`
+- **서브모듈**: `aeld-assignment-1/`(과제 저장소), `gnu-toolchains-for-arm/`(Arm GNU Toolchain 문서 저장소)
+- **제외 대상**: `.env`(호스트별 자동 생성), `actions-runner/`(러너 자격 증명 포함), `buildroot/`, `yocto/`, 빌드 출력/이미지/로그
 
 다른 PC에서 이어서 공부하려면:
 ```bash
@@ -157,10 +158,10 @@ WSL2는 리눅스 커널 VM이므로 이 환경을 그대로 사용할 수 있�
 git clone git@github.com:kimthon/embeded_study.git embedded_study
 cd embedded_study
 
-# 2. 제외된 소스/과제 저장소 준비
+# 2. 서브모듈(과제 저장소 등) 및 제외된 소스 저장소 준비
+git submodule update --init --recursive
 git clone --depth=1 https://gitlab.com/buildroot.org/buildroot.git buildroot
 git clone --depth=1 -b scarthgap https://git.yoctoproject.org/poky yocto/poky
-git clone git@github.com:kimthon/aeld-assignment-1.git aeld-assignment-1
 
 # 3. 실행 (호스트에 맞는 .env 자동 생성)
 ./enter.sh

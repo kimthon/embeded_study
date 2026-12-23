@@ -25,6 +25,8 @@ services:
       - LANG=ko_KR.UTF-8
       - LC_COLLATE=C
       - COLORTERM=${COLORTERM:-truecolor}
+      # Arm GNU toolchain bin dirs under the mounted workspace (set by enter.sh)
+      - "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${ARM_TOOLCHAIN_PATH:-}"
       # Use GitHub over SSH with the mounted host SSH key
       - GIT_CONFIG_COUNT=1
       - "GIT_CONFIG_KEY_0=url.git@github.com:.insteadOf"

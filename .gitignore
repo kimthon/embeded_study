@@ -14,9 +14,6 @@ output/
 *.wic
 *.qcow2
 
-# Study assignment repository (managed in its own Git repo: kimthon/aeld-assignment-1)
-aeld-assignment-1/
-
 # GitHub Actions runner installation and credentials (never commit)
 actions-runner/
 

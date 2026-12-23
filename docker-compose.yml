@@ -8,9 +8,9 @@ services:
         USER_UID: ${USER_UID:-1000}
         USER_GID: ${USER_GID:-984}
         RUNNER_VERSION: ${RUNNER_VERSION:-2.339.1}
-    image: linux-builder:ubuntu24.04
-    container_name: linux-builder
-    hostname: linux-builder
+    image: embeded-study-builder:ubuntu24.04
+    container_name: embeded-study-builder
+    hostname: embeded-study-builder
     stdin_open: true
     tty: true
     # Optional host features (KVM, Docker socket) are added by enter.sh via

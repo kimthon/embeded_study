@@ -42,7 +42,8 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-IMAGE="linux-builder:ubuntu24.04"
+CONTAINER_NAME="embeded-study-builder"
+IMAGE="embeded-study-builder:ubuntu24.04"
 
 # Mirror the current host user UID/GID and device/socket GIDs
 HOST_USER=$(id -un)
@@ -146,9 +147,9 @@ fi
 RECREATE=0
 if [ "$REBUILD" = "1" ]; then
     RECREATE=1
-elif docker container inspect linux-builder >/dev/null 2>&1; then
-    CURRENT_IMAGE=$(docker inspect -f '{{.Config.Image}}' linux-builder)
-    CURRENT_IMAGE_ID=$(docker inspect -f '{{.Image}}' linux-builder)
+elif docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
+    CURRENT_IMAGE=$(docker inspect -f '{{.Config.Image}}' "$CONTAINER_NAME")
+    CURRENT_IMAGE_ID=$(docker inspect -f '{{.Image}}' "$CONTAINER_NAME")
     TARGET_IMAGE_ID=$(docker image inspect -f '{{.Id}}' "$IMAGE")
     if [ "$CURRENT_IMAGE" != "$IMAGE" ] || [ "$CURRENT_IMAGE_ID" != "$TARGET_IMAGE_ID" ]; then
         RECREATE=1
@@ -165,7 +166,7 @@ echo "[*] Starting container..."
 docker compose up -d
 
 if [ "$#" -gt 0 ]; then
-    echo "[*] Running in linux-builder: $*"
+    echo "[*] Running in ${CONTAINER_NAME}: $*"
     if [ -t 0 ] && [ -t 1 ]; then
         exec docker compose exec builder "$@"
     else
@@ -173,5 +174,5 @@ if [ "$#" -gt 0 ]; then
     fi
 fi
 
-echo "[*] Entering linux-builder container..."
+echo "[*] Entering ${CONTAINER_NAME} container..."
 exec docker compose exec builder zsh

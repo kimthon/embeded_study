@@ -4,7 +4,7 @@ Yocto가 공식 검증하는 **Ubuntu 24.04 LTS** 기반의 Buildroot / Yocto �
 호스트 PC와 유사한 사용자 계정, 로케일, 셸, 개발 도구 구성을 유지합니다.
 
 ## 포함된 주요 도구
-- **OS Base**: Ubuntu 24.04 LTS (`linux-builder:ubuntu24.04`, Yocto scarthgap `SANITY_TESTED_DISTROS` 검증 대상)
+- **OS Base**: Ubuntu 24.04 LTS (`embeded-study-builder:ubuntu24.04`, Yocto scarthgap `SANITY_TESTED_DISTROS` 검증 대상)
 - **로케일/시간대**: `en_US.UTF-8`, `ko_KR.UTF-8` 생성, `LANG=ko_KR.UTF-8`, `LC_COLLATE=C`, `Asia/Seoul`
 - **Yocto / Buildroot 필수 패키지**: `build-essential`, `cmake`, `gcc`, `g++`, `make`, `git`, `gawk`, `chrpath`, `diffstat`, `texinfo`, `cpio`, `socat`, `rpcsvc-proto`, `ruby`, `hostname`, `zstd`, `lz4`, `bc`, `bison`, `flex`, `gperf`, `libncurses-dev`, `libssl-dev`, `python3`(+`git`, `jinja2`, `pexpect`, `subunit`, `pip`) 등
 - **이미지 생성/가상화**: `qemu-system-x86`, `qemu-system-arm`, `qemu-system-misc`, `qemu-user-static`, `qemu-utils`, `dosfstools`, `e2fsprogs`, `mtools`, `parted`, `gdisk`, `squashfs-tools` (호스트에 `/dev/kvm`이 있으면 자동 패스스루, 없으면 TCG 에뮬레이션으로 동작)
